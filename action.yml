@@ -123,12 +123,12 @@ runs:
       shell: bash
 
     - run: |
-        : install rustup if needed on windows
+        # install rustup if needed on windows
         if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
           Invoke-WebRequest -Uri https://win.rustup.rs/${{runner.arch == 'ARM64' && 'aarch64' || 'x86_64'}} -OutFile "${{runner.temp}}\rustup-init.exe"
           & "${{runner.temp}}\rustup-init.exe" --default-toolchain none --no-modify-path -y
           "$env:CARGO_HOME\bin" >> $env:GITHUB_PATH
-        fi
+        }
       if: runner.os == 'Windows'
       shell: pwsh
 
