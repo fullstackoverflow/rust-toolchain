@@ -18,6 +18,10 @@ inputs:
   components:
     description: Comma-separated list of components to be additionally installed
     required: false
+  incremental:
+    description: Whether to enable incremental compilation (`true`/`false`). Defaults to `false`.
+    required: false
+    default: "false"
 
 outputs:
   cachekey:
@@ -177,17 +181,29 @@ runs:
       shell: pwsh
 
     - run: |
-        : disable incremental compilation
+        : configure incremental compilation
         if [ -z "${CARGO_INCREMENTAL+set}" ]; then
-          echo CARGO_INCREMENTAL=0 >> $GITHUB_ENV
+          if [ "$incremental" = "true" ]; then
+            echo CARGO_INCREMENTAL=1 >> $GITHUB_ENV
+          else
+            echo CARGO_INCREMENTAL=0 >> $GITHUB_ENV
+          fi
         fi
+      env:
+        incremental: ${{inputs.incremental}}
       if: runner.os != 'Windows'
       shell: bash
 
     - run: |
         if (-not $env:CARGO_INCREMENTAL) {
-          "CARGO_INCREMENTAL=0" >> $env:GITHUB_ENV
+          if ($env:incremental -eq "true") {
+            "CARGO_INCREMENTAL=1" >> $env:GITHUB_ENV
+          } else {
+            "CARGO_INCREMENTAL=0" >> $env:GITHUB_ENV
+          }
         }
+      env:
+        incremental: ${{inputs.incremental}}
       if: runner.os == 'Windows'
       shell: pwsh
 
