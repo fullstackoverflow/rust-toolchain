@@ -123,15 +123,12 @@ runs:
       shell: bash
 
     - run: |
-        # install rustup if needed on windows
+        : install rustup if needed on windows
         if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
-          Invoke-WebRequest -Uri $env:RUSTUP_INIT_URL -OutFile $env:RUSTUP_INIT_EXE
-          & $env:RUSTUP_INIT_EXE --default-toolchain none --no-modify-path -y
+          Invoke-WebRequest -Uri https://win.rustup.rs/${{runner.arch == 'ARM64' && 'aarch64' || 'x86_64'}} -OutFile "${{runner.temp}}\rustup-init.exe"
+          & "${{runner.temp}}\rustup-init.exe" --default-toolchain none --no-modify-path -y
           "$env:CARGO_HOME\bin" >> $env:GITHUB_PATH
-        }
-      env:
-        RUSTUP_INIT_URL: ${{ format('https://win.rustup.rs/{0}', runner.arch == 'ARM64' && 'aarch64' || 'x86_64') }}
-        RUSTUP_INIT_EXE: ${{ runner.temp }}\rustup-init.exe
+        fi
       if: runner.os == 'Windows'
       shell: pwsh
 
@@ -148,18 +145,13 @@ runs:
       continue-on-error: true  # https://github.com/dtolnay/rust-toolchain/issues/127
 
     - name: rustup toolchain install ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}} (Windows)
-      run: rustup toolchain install $env:TOOLCHAIN$env:TARGET_FLAGS$env:COMPONENT_FLAGS --profile minimal --no-self-update
+      run: rustup toolchain install ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}${{steps.flags.outputs.targets || steps.flags-windows.outputs.targets}}${{steps.flags.outputs.components || steps.flags-windows.outputs.components}} --profile minimal --no-self-update
       env:
         RUSTUP_PERMIT_COPY_RENAME: 1
-        TOOLCHAIN: ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
-        TARGET_FLAGS: ${{steps.flags.outputs.targets || steps.flags-windows.outputs.targets}}
-        COMPONENT_FLAGS: ${{steps.flags.outputs.components || steps.flags-windows.outputs.components}}
       if: runner.os == 'Windows'
       shell: pwsh
 
-    - run: rustup default $env:TOOLCHAIN
-      env:
-        TOOLCHAIN: ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
+    - run: rustup default ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
       if: runner.os == 'Windows'
       shell: pwsh
       continue-on-error: true  # https://github.com/dtolnay/rust-toolchain/issues/127
@@ -175,14 +167,12 @@ runs:
 
     - id: rustc-version-windows
       run: |
-        $verbose = rustc +$env:TOOLCHAIN --version --verbose
+        $verbose = rustc +${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}} --version --verbose
         $date = (($verbose | Select-String -Pattern '^commit-date: (\d{4})-(\d{2})-(\d{2})$').Matches.Groups[1..3] | ForEach-Object { $_.Value }) -join ''
         $hash = ($verbose | Select-String -Pattern '^commit-hash: (.+)$').Matches.Groups[1].Value
         $combined = "$date$hash"
         $cachekey = $combined.Substring(0, [Math]::Min(12, $combined.Length))
         "cachekey=$cachekey" >> $env:GITHUB_OUTPUT
-      env:
-        TOOLCHAIN: ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
       if: runner.os == 'Windows'
       shell: pwsh
 
@@ -232,19 +222,16 @@ runs:
       shell: bash
 
     - run: |
-        if (-not $env:CARGO_REGISTRIES_CRATES_IO_PROTOCOL -or (Test-Path "$env:RUNNER_TEMP\.implicit_cargo_registries_crates_io_protocol")) {
-          $verbose = rustc +$env:TOOLCHAIN --version --verbose
+        if (-not $env:CARGO_REGISTRIES_CRATES_IO_PROTOCOL -or (Test-Path "${{runner.temp}}\.implicit_cargo_registries_crates_io_protocol")) {
+          $verbose = rustc +${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}} --version --verbose
           if ($verbose -match '^release: 1\.6[89]\.') {
-            New-Item -ItemType File -Path "$env:RUNNER_TEMP\.implicit_cargo_registries_crates_io_protocol" -Force | Out-Null
+            New-Item -ItemType File -Path "${{runner.temp}}\.implicit_cargo_registries_crates_io_protocol" -Force | Out-Null
             "CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse" >> $env:GITHUB_ENV
           } elseif ($verbose -match '^release: 1\.6[67]\.') {
-            New-Item -ItemType File -Path "$env:RUNNER_TEMP\.implicit_cargo_registries_crates_io_protocol" -Force | Out-Null
+            New-Item -ItemType File -Path "${{runner.temp}}\.implicit_cargo_registries_crates_io_protocol" -Force | Out-Null
             "CARGO_REGISTRIES_CRATES_IO_PROTOCOL=git" >> $env:GITHUB_ENV
           }
         }
-      env:
-        TOOLCHAIN: ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
-        RUNNER_TEMP: ${{runner.temp}}
       if: runner.os == 'Windows'
       shell: pwsh
 
@@ -258,12 +245,10 @@ runs:
       shell: bash
 
     - run: |
-        $verbose = rustc +$env:TOOLCHAIN --version --verbose
+        $verbose = rustc +${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}} --version --verbose
         if ($verbose -match '^release: 1\.7[01]\.') {
           "CARGO_HTTP_MULTIPLEXING=false" >> $env:GITHUB_ENV
         }
-      env:
-        TOOLCHAIN: ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
       if: runner.os == 'Windows'
       shell: pwsh
 
@@ -271,8 +256,6 @@ runs:
       if: runner.os != 'Windows'
       shell: bash
 
-    - run: rustc +$env:TOOLCHAIN --version --verbose
-      env:
-        TOOLCHAIN: ${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}}
+    - run: rustc +${{steps.parse.outputs.toolchain || steps.parse-windows.outputs.toolchain}} --version --verbose
       if: runner.os == 'Windows'
       shell: pwsh
