@@ -123,7 +123,7 @@ runs:
       shell: bash
 
     - run: |
-        : install rustup if needed on windows
+        # install rustup if needed on windows
         if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
           Invoke-WebRequest -Uri $env:RUSTUP_INIT_URL -OutFile $env:RUSTUP_INIT_EXE
           & $env:RUSTUP_INIT_EXE --default-toolchain none --no-modify-path -y
